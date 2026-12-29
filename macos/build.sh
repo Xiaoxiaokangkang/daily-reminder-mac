@@ -17,7 +17,7 @@ if [[ -e "$app/Contents/Info.plist" || -e "$app/Contents/MacOS/Paper" ]] && [[ $
 fi
 mkdir -p "$app/Contents/"{MacOS,Resources}
 swiftc -swift-version 6 -module-cache-path "${TMPDIR:-/tmp}/daily-swift-cache" -O "${flags[@]}" macos/main.swift macos/TaskStore.swift macos/DataMenu.swift -o "$app/Contents/MacOS/Paper"
-cp desktop-sidebar.html "$app/Contents/Resources/"
+cp assets/AppIcon.icns desktop-sidebar.html "$app/Contents/Resources/"
 cat > "$app/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <plist version="1.0"><dict>
@@ -25,7 +25,8 @@ cat > "$app/Contents/Info.plist" <<PLIST
 <key>CFBundleExecutable</key><string>Paper</string>
 <key>CFBundleName</key><string>$name</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleVersion</key><string>1</string>
+<key>CFBundleIconFile</key><string>AppIcon.icns</string>
+<key>CFBundleVersion</key><string>2</string>
 <key>CFBundleShortVersionString</key><string>0.3</string>
 
 <key>NSHighResolutionCapable</key><true/>

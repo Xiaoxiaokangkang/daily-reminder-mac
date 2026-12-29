@@ -1,3 +1,5 @@
+<p align="center"><img src="assets/AppIcon.png" width="128" alt="每日提醒 · 今日圆贴"></p>
+
 # 每日提醒 · Daily Reminder for Mac
 
 一张可以停在屏幕边缘的中文日历和待办清单。用回车记下下一步，拖动调整顺序，明天回来时能看到尚未完成的事。支持离线使用，无需账号或后端。
@@ -76,3 +78,9 @@ node tests/quotes.cjs
 ## 代码与选句
 
 程序代码采用 [MIT 许可证](LICENSE)。[157 条选句](QUOTES.md)和 HTML 中的对应文案不随代码授予 MIT 许可。请按清单区分署名原文、编辑改写、个人摘记和出处待核的文字。如需单独使用或再发布这些文字，请自行核对来源和授权。
+
+## 应用图标
+
+「今日圆贴」采用松石绿底、暖白纸贴和勾选标记。[SVG 源文件](assets/AppIcon.svg) · [PNG 预览](assets/AppIcon.png) · [macOS 图标](assets/AppIcon.icns)
+
+常规构建会直接打包 ICNS。仅当修改矢量图后，才需要在安装了 Google Chrome 和 Playwright 的 Mac 上运行 `node macos/render-icon.cjs`，然后执行 `bash macos/build.sh` 重新构建。

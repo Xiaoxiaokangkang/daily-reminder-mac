@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="1024" height="1024">
+ <defs>
+  <linearGradient id="pine" x2=".45" y2="1"><stop stop-color="#397c6e"/><stop offset=".57" stop-color="#28645b"/><stop offset="1" stop-color="#204f48"/></linearGradient>
+  <linearGradient id="paper" x2=".3" y2="1"><stop stop-color="#fffefa"/><stop offset=".6" stop-color="#faf8f3"/><stop offset="1" stop-color="#f2efe6"/></linearGradient>
+  <linearGradient id="fold" gradientUnits="userSpaceOnUse" x1="354" y1="347" x2="384" y2="377"><stop stop-color="#d1cbb9"/><stop offset=".5" stop-color="#f2efe6"/><stop offset="1" stop-color="#fffefb"/></linearGradient>
+  <filter id="shade" x="-35%" y="-35%" width="180%" height="180%"><feDropShadow dx="0" dy="9" stdDeviation="10" flood-color="#072f27" flood-opacity=".26"/></filter>
+  <filter id="lift" x="-60%" y="-60%" width="230%" height="230%"><feDropShadow dx="-4" dy="-5" stdDeviation="6" flood-color="#574e36" flood-opacity=".21"/></filter>
+ </defs>
+ <rect width="512" height="512" fill="url(#pine)"/>
+ <g filter="url(#shade)">
+  <path d="M300 427 A177 177 0 1 1 427 300 Q401 376 300 427Z" fill="url(#paper)"/>
+  <path d="M300 427 Q331 415 331 382 C331 350 349 331 382 331 Q415 331 427 300 Q407 352 375 377 Q342 409 300 427Z" fill="url(#fold)" filter="url(#lift)"/>
+ </g>
+ <path d="M165 254 L225 314 L346 189" fill="none" stroke="#28645b" stroke-width="41" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
