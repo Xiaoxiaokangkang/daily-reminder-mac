@@ -41,7 +41,7 @@ async function main() {
       }
       return {seen,progress:$('quoteProgress').textContent}
     })
-    assert.equal(new Set(cycle.seen).size,31)
+    assert.equal(new Set(cycle.seen).size,157)
     assert.equal(await quote(),first)
     assert.match(cycle.progress,/已看完一轮/)
     await prev.click()
@@ -72,7 +72,7 @@ async function main() {
     await page.evaluate(()=>{QUOTES.length=0;renderQuote()})
     assert.equal(await quote(),'暂无可用语句')
     assert.deepEqual(errors,[])
-    console.log('TC09/10 logic OK: 31 daily, 31 unique, reload, reverse, wrap, storage, small pools',browser.version())
+    console.log('TC09/10 logic OK: 31 daily, 157 unique, reload, reverse, wrap, storage, small pools',browser.version())
   } finally { await browser.close() }
 }
 main().catch(e=>{console.error(e);process.exitCode=1})

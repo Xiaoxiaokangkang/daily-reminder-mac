@@ -26,7 +26,7 @@ open "./每日提醒社区版.app"
 | 回顾进度 | 点过去的日期查看历史。未完成项自动顺延，↺ 标记原计划日 |
 | 操作浮窗 | 拖标题栏靠近左右边缘停放，右击菜单栏清单图标切换置顶 |
 | 收起与恢复 | ⌘W 或 ⌘M 收起，点 Dock 图标找回。⌘0 恢复默认尺寸，⌘Q 退出 |
-| 更换提示 | 在「今日一句」中向前或向后浏览，内置 31 条行动提示 |
+| 更换提示 | 在「今日一句」中向前或向后浏览，内置 [157 条选句](QUOTES.md) |
 
 ## 数据与恢复
 
@@ -46,7 +46,7 @@ Mac 版将任务存储在 `~/Library/Application Support/org.dailyreminder.commu
 | [macos/DataMenu.swift](macos/DataMenu.swift) | 页面与本地数据库交互，导出、确认恢复 |
 | [macos/TaskStore.swift](macos/TaskStore.swift) | SQLite 事务、快照比较、备份轮换和损坏库保留 |
 
-修改提示内容可编辑 HTML 中的 `QUOTES` 数组，为每条提供稳定的数字 `id`、文案 `t` 和标签 `a`。示例文案不代表名人引语。改动条数后同步调整提示测试。修改 HTML 后重新构建 App。
+修改每日一句可编辑 HTML 中的 `QUOTES` 数组，为每条提供稳定的数字 `id`、文案 `t` 和标签 `a`。未核实出处的内容不署名。编辑后运行 `node tests/collection.cjs --write` 更新选句清单，改动条数后同步调整测试。修改 HTML 后重新构建 App。
 
 开发独立衍生版本时，同时修改 `macos/build.sh` 中的应用标识和 `macos/DataMenu.swift` 中的数据目录，避免相互覆盖。请勿提交个人任务、导出文件、备份或含真实信息的截图。
 
@@ -58,6 +58,7 @@ Mac 版将任务存储在 `~/Library/Application Support/org.dailyreminder.commu
 bash tests/storage.sh
 bash macos/build.sh --test
 node tests/baseline.cjs
+node tests/collection.cjs
 ```
 
 浏览器回归测试还需要 Node.js、Playwright 和本机 Google Chrome。示例预览图由隔离的浏览器测试生成。
@@ -71,3 +72,7 @@ node tests/quotes.cjs
 ```
 
 验证范围包括按日计划、历史、排序、提示去重、数据库写入、备份轮换和应用重启。多屏、整机断电、其他 macOS 版本及真实系统文件选择器仍需自行验证。
+
+## 代码与选句
+
+程序代码采用 [MIT 许可证](LICENSE)。[157 条选句](QUOTES.md)和 HTML 中的对应文案不随代码授予 MIT 许可。请按清单区分署名原文、编辑改写、个人摘记和出处待核的文字。如需单独使用或再发布这些文字，请自行核对来源和授权。
