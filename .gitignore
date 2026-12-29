@@ -1,0 +1,12 @@
+.DS_Store
+*.app/
+*.dSYM/
+*.sqlite*
+*.db
+*.zip
+*.log
+*.json
+.env*
+node_modules/
+Backups/
+macos/local-build/

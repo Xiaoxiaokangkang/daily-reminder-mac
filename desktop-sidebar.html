@@ -1,0 +1,672 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>每日提醒工具 · 温润纸笺</title>
+<style>
+  :root {
+    --paper: #faf8f3; --ink: #292b28; --muted: #696e66; --pine: #28645b;
+    --rule: #e3ded3; --serif: "Songti SC", "STSong", serif;
+    --inset: clamp(12px, 6.25vw, 20px);
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    min-height: 100vh; display: flex; padding: min(24px, 3vh) 0;
+    font: 14px/1.5 -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: #e7e9e5; color: var(--ink); font-variant-numeric: tabular-nums;
+  }
+  button, input { font: inherit; color: inherit; border: none; background: transparent; }
+  button, input[type=checkbox] { cursor: pointer; }
+  button { display: inline-grid; place-items: center; min-width: 26px; min-height: 26px; border-radius: 6px; }
+  button:hover { background: #28645b10; color: var(--pine); }
+  :focus-visible { outline: 2px solid var(--pine); outline-offset: 2px; }
+  .widget {
+    margin: auto; width: min(320px, 100%); min-width: 0;
+    background: var(--paper); border-radius: 16px; overflow: hidden;
+    box-shadow: 0 10px 24px -9px #1b26393a, 0 2px 5px #252b3610;
+  }
+  .calendar { margin: 0 var(--inset); padding-top: 18px; height: 244px; border-bottom: 1px solid var(--rule); }
+  .cal-head, .section-title, .quote-label { display: flex; align-items: center; justify-content: space-between; }
+  .cal-month { font: 700 21px/27px var(--serif); color: var(--pine); }
+  .cal-year { margin-left: 8px; color: var(--muted); font-size: 13px; }
+  .cal-nav { display: flex; gap: 10px; color: var(--muted); }
+  .cal-nav button:not(#goToday)::before {
+    content: ""; width: 7px; height: 7px; border: solid currentColor;
+    border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg);
+  }
+  #prevMonth::before { transform: rotate(135deg); }
+  .cal-grid {
+    display: grid; grid-template-columns: repeat(7, 1fr); grid-auto-rows: 26px;
+    place-items: center; margin-top: 9px;
+  }
+  .wd { font-size: 11px; color: var(--muted); }
+  .day { width: 24px; text-align: center; font: 14px/24px Georgia, serif; }
+  .other { color: #a6a7a0; }
+  .today { border-radius: 50%; color: var(--paper); background: var(--pine); font-weight: 700; }
+
+  .tasks { padding: 10px var(--inset) 0; }
+  .plan-prompt { margin-top: 1px; font-size: 12px; line-height: 18px; color: var(--muted); }
+  .plan-questions { display: flex; flex-wrap: wrap; column-gap: 12px; color: var(--pine); font-size: 13px; font-weight: 600; }
+  .section-title { font-size: 16px; line-height: 25px; font-weight: 600; }
+  #taskCount { color: var(--pine); font-size: 13px; font-weight: 500; letter-spacing: 2px; }
+  .task-input-row {
+    display: flex; align-items: center; gap: 6px; height: 32px; margin: 4px 0 3px;
+    padding-bottom: 2px; border-bottom: 1px solid var(--rule);
+  }
+  .task-input-row:focus-within { border-color: var(--pine); }
+  .task-input { flex: 1; min-width: 0; font-size: 13px; outline: none; caret-color: var(--pine); }
+  .task-input::placeholder { color: var(--muted); opacity: 1; }
+  .task-add { margin-left: -4px; color: var(--pine); font: 20px/1 system-ui; }
+  .task-list { list-style: none; height: 185px; overflow-y: auto; margin-inline: -4px; padding-inline: 4px; }
+  .tasks:has(#entry[hidden]) .task-list { height: 201px; }
+  .task-item { display: flex; align-items: flex-start; gap: 11px; padding: 8px 0; min-height: 37px; }
+  .task-item span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .task-item input[type=checkbox] {
+    appearance: none; flex: none; width: 17px; height: 17px; margin-top: 2px;
+    border: 1.5px solid #92968c; border-radius: 50%; display: grid; place-items: center;
+  }
+  .task-item input:hover { border-color: var(--pine); }
+  .task-item input:checked { background: var(--pine); border-color: var(--pine); }
+  .task-item input:checked::after {
+    content: ""; width: 4px; height: 8px; border: solid white; border-width: 0 1.6px 1.6px 0;
+    transform: translateY(-1px) rotate(45deg);
+  }
+  .done span { text-decoration: line-through #96998f; color: var(--muted); }
+  .carry-badge { font-style: normal; color: #99611c; cursor: help; }
+  .del { margin: -3px 0 -3px -6px; opacity: 0; pointer-events: none; color: var(--muted); font-size: 12px; }
+  .task-item:hover .del, .task-item:focus-within .del { opacity: 1; pointer-events: auto; }
+  .del:hover { color: #a23624; background: #a2362410; }
+  @media (hover: none) { .del { opacity: 1; pointer-events: auto; } }
+  .task-empty { color: var(--muted); text-align: center; padding: 48px 0; font-size: 13px; }
+
+  .quote { background: #f2efe6; padding: 10px var(--inset); min-height: 124px; overflow-wrap: anywhere; }
+  .quote-label { font-size: 12px; font-weight: 550; color: var(--muted); }
+  .quote-label button { color: var(--pine); font-weight: 400; padding: 0 4px; margin-right: -4px; }
+  .quote-nav { display: flex; align-items: center; gap: 6px; }
+  .quote-nav button:disabled { color: var(--muted); cursor: default; }
+  .quote-footer { display: flex; justify-content: space-between; gap: 6px; margin-top: 4px; color: var(--muted); font-size: 12px; }
+  .quote-text { white-space: pre-wrap; margin-top: 6px; font: 600 16px/25px var(--serif); letter-spacing: .5px; color: #25453e; }
+  .quote-author { text-align: right; }
+
+  [hidden] { display: none !important; }
+  .cal-nav { align-items: center; gap: 6px; }
+  #goToday { color: var(--pine); font-size: 12px; padding: 0 4px; }
+  .day { position: relative; width: 22px; min-width: 22px; min-height: 22px; line-height: 22px; border-radius: 50%; }
+  .day.today:hover { background: var(--pine); color: white; }
+  .selected { box-shadow: inset 0 0 0 1.5px var(--pine); color: var(--pine); }
+  .marked::after { content: ""; position: absolute; bottom: -3px; width: 3px; height: 3px; border-radius: 50%; background: var(--pine); }
+  .task-item input:disabled { cursor: default; }
+  .task-item button { flex: none; }
+  .task-item .edit { font-size: 16px; margin-right: -9px; }
+  .task-item .edit:hover { color: var(--pine); background: #28645b10; }
+  .task-item .edit-input { flex: 1; width: 0; height: auto; min-width: 0; border: none; border-radius: 0; border-bottom: 1px solid var(--pine); display: block; margin: 0; }
+  #historyHint { color: var(--muted); font-size: 12px; margin: 0; height: 53px; line-height: 53px; }
+  #warning { color: #903e23; font-size: 13px; margin: 8px 0; }
+  .legacy { color: var(--muted); font-size: 11px; }
+  .task-item:has(.del) { gap: 8px; }
+
+  .grip {
+    order: -1; min-width: 17px; min-height: 25px; margin: -2px -4px -2px -4px;
+    cursor: grab; touch-action: none; color: var(--pine); opacity: 0;
+  }
+  .grip::before { content: ""; width: 10px; height: 15px;
+    background: radial-gradient(circle, currentColor 1px, transparent 1.4px) 0 0 / 5px 5px; }
+  .task-item:hover .grip, .task-item:focus-within .grip { opacity: .85; }
+  @media (hover: none) { .grip { opacity: .85; } }
+  .task-item.lifting { opacity: .25; }
+  .task-item.above { box-shadow: inset 0 2px var(--pine); }
+  .task-item.below { box-shadow: inset 0 -2px var(--pine); }
+  .task-item.floating {
+    position: fixed; z-index: 10; pointer-events: none; background: var(--paper);
+    border-radius: 8px; box-shadow: 0 5px 16px #203d3533;
+  }
+  .floating .grip { opacity: 1; }
+</style>
+</head>
+<body>
+
+<div class="widget">
+  <!-- 1. 迷你日历 -->
+  <div class="calendar">
+    <div class="cal-head">
+      <div><span class="cal-month" id="calMonth"></span><span class="cal-year" id="calYear"></span></div>
+      <div class="cal-nav"><button id="goToday" hidden>回到今天</button><button id="prevMonth" aria-label="上个月"></button><button id="nextMonth" aria-label="下个月"></button></div>
+    </div>
+    <div class="cal-grid" id="calGrid"></div>
+  </div>
+
+
+  <!-- 2. 今日任务 -->
+  <div class="tasks">
+    <div class="section-title"><span id="taskTitle" aria-live="polite">今日任务</span><span id="taskCount"></span></div>
+    <div id="warning" role="alert" hidden></div>
+    <div id="historyHint" hidden>历史记录 · 仅供回顾</div>
+    <div class="plan-prompt" id="planPrompt">
+      <strong>写计划前，问自己：</strong>
+      <div class="plan-questions"><span>值得做吗？</span> <span>能开始吗？</span> <span>怎么算完成？</span></div>
+    </div>
+    <div class="task-input-row" id="entry">
+      <button class="task-add" id="taskAdd" aria-label="添加任务" title="添加任务">+</button>
+      <input class="task-input" id="taskInput" placeholder="记下一件事…" aria-label="记录任务，回车添加" maxlength="60">
+    </div>
+    <ul class="task-list" id="taskList"></ul>
+  </div>
+
+  <!-- 3. 每日一句（行动提示） -->
+  <div class="quote">
+    <div class="quote-label">
+      <span>今日一句</span>
+      <div class="quote-nav">
+        <button id="quotePrev" type="button">‹ 上一句</button>
+        <button id="quoteRefresh" type="button">换一句 ›</button>
+      </div>
+    </div>
+    <div aria-live="polite" aria-atomic="true">
+      <div class="quote-text" id="quoteText"></div>
+      <div class="quote-footer">
+        <span id="quoteProgress"></span>
+        <span class="quote-author" id="quoteAuthor"></span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// Original planning prompts. Keep a unique, stable id for each entry.
+const QUOTES = [
+  {"id": 1, "t": "把今天的第一件事写成一个动作。", "a": "行动提示"},
+  {"id": 2, "t": "收工之前，给明天留一条起步提示。", "a": "行动提示"},
+  {"id": 3, "t": "用一句话说清楚，怎样才算完成。", "a": "行动提示"},
+  {"id": 4, "t": "选一件十分钟内有机会做完的小事。", "a": "行动提示"},
+  {"id": 5, "t": "把需要等别人回复的事情单独标出来。", "a": "行动提示"},
+  {"id": 6, "t": "想好今天要交付的那个文件叫什么。", "a": "行动提示"},
+  {"id": 7, "t": "给新的想法留个位置，做完手上的事再看。", "a": "行动提示"},
+  {"id": 8, "t": "先检查最可能让计划停下来的环节。", "a": "行动提示"},
+  {"id": 9, "t": "完成一件小事后，起身走一会儿。", "a": "行动提示"},
+  {"id": 10, "t": "给计划留一点空白，容纳临时变化。", "a": "行动提示"},
+  {"id": 11, "t": "把脑海里的几个问题列出来，先解第一个。", "a": "行动提示"},
+  {"id": 12, "t": "今天有什么事情可以放心地推迟？", "a": "行动提示"},
+  {"id": 13, "t": "给正在做的事写一行进度说明。", "a": "行动提示"},
+  {"id": 14, "t": "先把需要用到的材料放到一起。", "a": "行动提示"},
+  {"id": 15, "t": "试着把一项复杂任务分成三个小步骤。", "a": "行动提示"},
+  {"id": 16, "t": "哪一步完成后，后面的工作会变简单？", "a": "行动提示"},
+  {"id": 17, "t": "把一个模糊的愿望改成可以勾选的任务。", "a": "行动提示"},
+  {"id": 18, "t": "回顾昨天，找一个值得保留的做法。", "a": "行动提示"},
+  {"id": 19, "t": "遇到卡点时，写下你已经尝试过的办法。", "a": "行动提示"},
+  {"id": 20, "t": "为今天最重要的事腾出一段安静的时间。", "a": "行动提示"},
+  {"id": 21, "t": "把最担心的问题做成一个小实验。", "a": "行动提示"},
+  {"id": 22, "t": "先给草稿起个标题，再慢慢补齐正文。", "a": "行动提示"},
+  {"id": 23, "t": "写下这件事要交给谁、用来做什么。", "a": "行动提示"},
+  {"id": 24, "t": "给今天安排一次真正离开屏幕的休息。", "a": "行动提示"},
+  {"id": 25, "t": "把一项反复做的工作整理成清单。", "a": "行动提示"},
+  {"id": 26, "t": "看看昨天的遗留事项，有哪些已经可以取消？", "a": "行动提示"},
+  {"id": 27, "t": "开始前，给这次工作定一个停下来的条件。", "a": "行动提示"},
+  {"id": 28, "t": "把已经完成的成果放到容易找到的地方。", "a": "行动提示"},
+  {"id": 29, "t": "今天的清单里，哪一件值得先做五分钟？", "a": "行动提示"},
+  {"id": 30, "t": "想一想，明天的自己最需要什么提示？", "a": "行动提示"},
+  {"id": 31, "t": "留一点时间，看看今天已经做完了什么。", "a": "行动提示"}
+];
+const $ = id => document.getElementById(id);
+const pad = n => String(n).padStart(2, '0');
+const keyOf = date => [date.getFullYear(), pad(date.getMonth()+1), pad(date.getDate())].join('-');
+const todayKey = () => keyOf(new Date());
+const dateOf = key => new Date(key + 'T12:00:00');
+const validDay = key => typeof key === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(key) && keyOf(dateOf(key)) === key;
+const label = key => Number(key.slice(5,7)) + '月' + Number(key.slice(8)) + '日';
+let today = todayKey(), selected = today, month = today.slice(0,7);
+const drafts = new Map();
+
+// 固定种子使当天的前后顺序可重现。每月从同一排列按日期取首句。
+function shuffled(items, seed) {
+  const result = items.slice();
+  for (let i = result.length - 1; i > 0; i--) {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    const j = Math.floor((seed / 4294967296) * (i + 1));
+    [result[i], result[j]] = [result[j], result[i]];
+  }
+  return result;
+}
+function dailyQuotes(day, pool) {
+  if (!pool.length) return [];
+  const [y,m,d] = day.split('-').map(Number);
+  const seed = y * 100 + m;
+  const first = shuffled(pool,seed)[(d - 1) % pool.length];
+  return [first, ...shuffled(pool.filter(q => q !== first), seed * 100 + d)];
+}
+let quoteOrder = [], quotePosition = 0;
+function renderQuote(step = 0) {
+  const key = 'quoteChoice_v1_' + today;
+  let notice = '';
+  if (!step) {
+    quoteOrder = dailyQuotes(today, QUOTES);
+    quotePosition = 0;
+    try {
+      const saved = localStorage.getItem(key);
+      const pos = quoteOrder.findIndex(q => String(q.id) === saved);
+      if (pos >= 0) quotePosition = pos;
+    } catch { notice = '仅本次有效'; }
+  }
+  const count = quoteOrder.length;
+  $('quotePrev').disabled = $('quoteRefresh').disabled = count < 2;
+  if (step && count) {
+    const next = quotePosition + step;
+    if (next === count) notice = '已看完一轮';
+    if (next < 0) notice = '已到末句';
+    quotePosition = (next + count) % count;
+  }
+  const q = quoteOrder[quotePosition];
+  if (q) {
+    try { localStorage.setItem(key, String(q.id)); }
+    catch { notice = '仅本次有效'; }
+  }
+  $('quoteText').textContent = q ? q.t : '暂无可用语句';
+  $('quoteAuthor').textContent = q ? q.a + ' · #' + q.id : '';
+  $('quoteProgress').textContent = count < 2 ? (count ? '仅有一句' : '') :
+    [notice, (quotePosition + 1) + ' / ' + count].filter(Boolean).join(' · ');
+}
+$('quotePrev').onclick = () => { if (!checkDay()) renderQuote(-1); };
+$('quoteRefresh').onclick = () => { if (!checkDay()) renderQuote(1); };
+
+// 旧表仅用于首次读取，所有写入都落在新键，保留旧快照。
+const TASK_KEY = 'tasks_v3';
+const validText = value => typeof value === 'string' && value.trim().length > 0;
+function validTask(t) {
+  return t && validDay(t.plan) && validText(t.text) &&
+    (t.orders === undefined || (t.orders && typeof t.orders === 'object' && !Array.isArray(t.orders) &&
+      Object.entries(t.orders).every(([day,n]) => validDay(day) && day >= t.plan && Number.isSafeInteger(n) && n >= 0))) &&
+    (t.completedDay === null || (validDay(t.completedDay) && t.completedDay >= t.plan)) &&
+    (t.ended === null || (validDay(t.ended) && t.ended > t.plan && !t.completedDay)) &&
+    (t.legacyDone === undefined || (t.legacyDone === true && !t.completedDay && !t.ended)) &&
+    Array.isArray(t.versions) && t.versions.every((v,i,a) => v && validText(v.text) &&
+      validDay(v.day) && v.day > (i ? a[i-1].day : t.plan));
+}
+// The Mac host acknowledges each transaction before the UI clears the input.
+function nativeTasks(op, args = {}) {
+  const answer = window.prompt('paper.tasks.v1', JSON.stringify({op,...args}));
+  if (answer === null) throw Error('storage unavailable');
+  return answer;
+}
+function checkedRows(raw) {
+  const rows = JSON.parse(raw);
+  if (!Array.isArray(rows) || !rows.every(validTask)) throw Error('invalid table');
+  return rows;
+}
+function readTasks() {
+  if (!window.paperMac) return readWebTasks();
+  let raw = nativeTasks('read');
+  if (raw === 'new') {
+    const {rows} = readWebTasks();
+    raw = JSON.stringify(rows);
+    checkedRows(raw);
+    nativeTasks('seed',{raw});
+  }
+  return {rows:checkedRows(raw), stamp:raw};
+}
+function readWebTasks() {
+  const raw = localStorage.getItem(TASK_KEY);
+  if (raw !== null) {
+    const rows = JSON.parse(raw);
+    if (!Array.isArray(rows) || !rows.every(validTask)) throw Error('invalid table');
+    return {rows, stamp:raw};
+  }
+  const keys = ['tasks_v2'];
+  for (let i=0; i<localStorage.length; i++) {
+    const key = localStorage.key(i);
+    if (/^tasks_\d{4}-\d{2}-\d{2}$/.test(key)) keys.push(key);
+  }
+  const sources = keys.sort().map(key => [key, localStorage.getItem(key)]);
+  const rows = [];
+  for (const [key, value] of sources) {
+    if (value === null) continue;
+    const old = JSON.parse(value);
+    if (!Array.isArray(old)) throw Error('invalid legacy table');
+    for (const t of old) {
+      const plan = key === 'tasks_v2' ? t.createdAt : key.slice(6);
+      if (!validDay(plan) || !validText(t.text) || typeof t.done !== 'boolean') throw Error('invalid legacy task');
+      const row = {plan, text:t.text, completedDay:null, ended:null, versions:[]};
+      if (t.done) row.legacyDone = true;
+      rows.push(row);
+    }
+  }
+  return {rows, stamp:'legacy' + JSON.stringify(sources)};
+}
+
+// 同一任务只存一份。历史取当日结束时的状态，未来只列明确安排的计划。
+function visible(t, day) {
+  if (day > today || t.legacyDone) return t.plan === day;
+  return t.plan <= day && (!t.completedDay || day <= t.completedDay) && (!t.ended || day < t.ended);
+}
+function textOn(t, day) {
+  let text = t.text;
+  for (const v of t.versions) if (v.day <= day) text = v.text;
+  return text;
+}
+let snapshot;
+function warn(message = '') {
+  $('warning').textContent = message;
+  $('warning').hidden = !message;
+}
+function commit(update) {
+  if (checkDay() || !snapshot) return false;
+  try {
+    const fresh = readTasks();
+    if (fresh.stamp !== snapshot.stamp) {
+      renderTasks();
+      warn('任务已在其他窗口更新，请核对后重试。');
+      return false;
+    }
+    update(fresh.rows);
+    if (!fresh.rows.every(validTask)) throw Error('invalid change');
+    const raw = JSON.stringify(fresh.rows);
+    if (window.paperMac) nativeTasks('save',{expected:fresh.stamp,raw});
+    else localStorage.setItem(TASK_KEY, raw);
+  } catch {
+    warn('本次修改未能保存，请重试。');
+    return false;
+  }
+  renderTasks();
+  return true;
+}
+
+function renderCalendar() {
+  const first = dateOf(month + '-01');
+  const names = ['一月','二月','三月','四月','五月','六月','七月','八月','九月','十月','十一月','十二月'];
+  $('calMonth').textContent = names[first.getMonth()];
+  $('calYear').textContent = String(first.getFullYear());
+  $('goToday').hidden = selected === today && month === today.slice(0,7);
+  const grid = $('calGrid');
+  grid.innerHTML = '';
+  for (const w of '日一二三四五六') {
+    const el = document.createElement('div');
+    el.className = 'wd'; el.textContent = w; grid.appendChild(el);
+  }
+  for (let i=0; i<42; i++) {
+    const d = new Date(first.getFullYear(), first.getMonth(), 1-first.getDay()+i, 12);
+    const key = keyOf(d);
+    const marked = snapshot?.rows.some(t => visible(t,key));
+    const el = document.createElement('button');
+    el.className = 'day';
+    if (!key.startsWith(month)) el.classList.add('other');
+    if (key === today) el.classList.add('today');
+    else if (key === selected) el.classList.add('selected');
+    if (marked) el.classList.add('marked');
+    el.textContent = String(d.getDate());
+    el.dataset.date = key;
+    el.setAttribute('aria-pressed', String(key === selected));
+    el.ariaLabel = key + (marked ? ' 有任务' : '');
+    el.onclick = () => {
+      selectDay(key);
+      grid.querySelector('[aria-pressed="true"]').focus({preventScroll:true});
+    };
+    grid.appendChild(el);
+  }
+}
+function moveMonth(step) {
+  const d = dateOf(month + '-01');
+  d.setMonth(d.getMonth()+step);
+  if (d.getFullYear()<1000 || d.getFullYear()>9999) return;
+  month = keyOf(d).slice(0,7);
+  renderCalendar();
+}
+$('prevMonth').onclick = () => moveMonth(-1);
+$('nextMonth').onclick = () => moveMonth(1);
+$('goToday').onclick = () => selectDay(todayKey());
+function selectDay(key) {
+  drafts.set(selected, $('taskInput').value);
+  selected = key;
+  month = key.slice(0,7);
+  $('taskInput').value = drafts.get(key) || '';
+  $('taskList').scrollTop = 0;
+  renderTasks();
+}
+
+function action(caption, title, handler) {
+  const button = document.createElement('button');
+  button.textContent = caption;
+  button.title = title;
+  button.ariaLabel = title;
+  button.onclick = handler;
+  return button;
+}
+function editRow(li, i, text) {
+  const input = document.createElement('input');
+  input.className = 'edit-input';
+  input.ariaLabel = '编辑任务';
+  input.value = text; input.maxLength = 60;
+  function save() {
+    const value = input.value.trim();
+    if (!value) { input.focus(); return; }
+    commit(rows => {
+      const t = rows[i];
+      if (t.plan === selected) t.text = value;
+      else {
+        t.versions = t.versions.filter(v => v.day < selected);
+        t.versions.push({day:selected,text:value});
+      }
+    });
+  }
+  input.onkeydown = e => {
+    if (e.key === 'Enter' && !e.isComposing) save();
+    if (e.key === 'Escape') renderTasks();
+  };
+  li.className = 'task-item';
+  li.replaceChildren(input, action('保存','保存',save), action('取消','取消',renderTasks));
+  input.select();
+}
+// 生效日较早的顺延项先于当天预排项。只在手动排序时新增当日位置。
+function orderedRows(rows, day) {
+  const items = [];
+  rows.forEach((t,i) => {
+    if (!visible(t,day)) return;
+    let since = t.plan;
+    for (const key of Object.keys(t.orders || {})) {
+      if (key <= day && key > since) since = key;
+    }
+    items.push({i,t,since,rank:t.orders?.[since] ?? Infinity,
+      done:!!t.legacyDone || t.completedDay === day});
+  });
+  return items.sort((a,b) => Number(a.done)-Number(b.done) ||
+    a.since.localeCompare(b.since) || a.rank-b.rank || a.i-b.i);
+}
+
+function reorder(from,to) {
+  const items = orderedRows(snapshot.rows,selected);
+  if (selected < today || from === to || !items[to] || items[from].done !== items[to].done) return;
+  const list = $('taskList');
+  const oldY = new Map(Array.from(list.children, el => [el.dataset.index,el.getBoundingClientRect().top]));
+  const [moved] = items.splice(from,1);
+  items.splice(to,0,moved);
+  if (!commit(rows => items.forEach(({i},position) => {
+    (rows[i].orders ??= {})[selected] = position;
+  }))) return;
+  for (const el of list.children) {
+    const offset = oldY.get(el.dataset.index) - el.getBoundingClientRect().top;
+    if (offset && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      el.animate([{transform:'translateY('+offset+'px)'},{transform:'none'}],{duration:160,easing:'ease-out'});
+    }
+  }
+  list.children[to].querySelector('.grip')?.focus({preventScroll:true});
+  list.children[to].scrollIntoView({block:'nearest'});
+}
+
+let cancelDrag;
+function dragHandle(li,text) {
+  const grip = document.createElement('button');
+  grip.className = 'grip';
+  grip.title = '拖动排序，或按上下方向键';
+  grip.ariaLabel = '调整顺序：' + text;
+  const list = $('taskList');
+  const position = () => Array.from(list.children).indexOf(li);
+  grip.onkeydown = e => {
+    if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+    e.preventDefault();
+    reorder(position(),position() + (e.key === 'ArrowUp' ? -1 : 1));
+  };
+  grip.onpointerdown = e => {
+    if (e.button !== 0 || !e.isPrimary || cancelDrag || list.querySelector('.edit-input')) return;
+    e.preventDefault();
+    const from = position();
+    const box = li.getBoundingClientRect();
+    const group = Array.from(list.children).filter(row => row.classList.contains('done') === li.classList.contains('done'));
+    const start = Array.from(list.children).indexOf(group[0]);
+    let y = e.clientY, to = from, ghost, marker, frame;
+    grip.setPointerCapture(e.pointerId);
+    function draw() {
+      const bounds = list.getBoundingClientRect();
+      list.scrollTop += y < bounds.top+18 ? -5 : y > bounds.bottom-18 ? 5 : 0;
+      ghost.style.top = box.top + y - e.clientY + 'px';
+      marker?.classList.remove('above','below');
+      const before = group.filter(row => {
+        const rect = row.getBoundingClientRect();
+        return row !== li && y > rect.top + rect.height/2;
+      }).length;
+      to = start + before;
+      marker = group[before];
+      if (from !== to) marker.classList.add(to < from ? 'above' : 'below');
+    }
+    function tick() { draw(); frame = requestAnimationFrame(tick); }
+    function finish() {
+      cancelAnimationFrame(frame);
+      ghost?.remove();
+      marker?.classList.remove('above','below');
+      li.classList.remove('lifting');
+      grip.onpointermove = grip.onpointerup = grip.onlostpointercapture = grip.onpointercancel = null;
+      window.removeEventListener('keydown',escape);
+      window.removeEventListener('blur',finish);
+      cancelDrag = null;
+      if (grip.hasPointerCapture(e.pointerId)) grip.releasePointerCapture(e.pointerId);
+    }
+    function escape(event) { if (event.key === 'Escape') finish(); }
+    cancelDrag = finish;
+    window.addEventListener('keydown',escape);
+    window.addEventListener('blur',finish);
+    grip.onlostpointercapture = grip.onpointercancel = finish;
+    grip.onpointermove = event => {
+      y = event.clientY;
+      if (ghost || Math.abs(y-e.clientY)<3) return;
+      ghost = li.cloneNode(true);
+      ghost.classList.add('floating');
+      ghost.inert = true;
+      ghost.style.width = box.width+'px';
+      ghost.style.left = box.left+'px';
+      document.body.appendChild(ghost);
+      li.classList.add('lifting');
+      tick();
+    };
+    grip.onpointerup = event => {
+      y = event.clientY;
+      if (ghost) draw();
+      finish();
+      reorder(from,to);
+    };
+  };
+  return grip;
+}
+
+function taskRow(t,i,done) {
+  const index = String(i);
+  const li = document.createElement('li');
+  li.dataset.index = index;
+  li.className = 'task-item' + (done ? ' done' : '');
+  const text = textOn(t, selected);
+  const cb = document.createElement('input');
+  cb.type = 'checkbox'; cb.checked = done; cb.ariaLabel = text;
+  cb.disabled = selected !== today || !!t.legacyDone;
+  cb.onchange = () => {
+    if (!commit(rows => { rows[i].completedDay = done ? null : today; })) cb.checked = done;
+  };
+  const span = document.createElement('span');
+  span.textContent = text;
+  if (t.completedDay) span.title = t.completedDay + ' 完成';
+  li.append(cb,span);
+  if (t.plan < selected) {
+    const badge = document.createElement('em');
+    badge.className = 'carry-badge'; badge.textContent = '↺';
+    badge.title = '从 ' + t.plan + ' 顺延而来'; li.appendChild(badge);
+  }
+  if (t.legacyDone) {
+    const note = document.createElement('small');
+    note.className = 'legacy'; note.textContent = '完成日未知'; li.appendChild(note);
+  } else if (selected >= today) {
+    const edit = action('✎','编辑任务',() => editRow(li,i,text));
+    edit.className = 'del edit';
+    const del = action('✕','删除任务',() => commit(rows => {
+      if (t.plan === selected) rows.splice(i,1);
+      else { rows[i].ended = today; rows[i].completedDay = null; }
+    }));
+    del.className = 'del remove';
+    li.append(dragHandle(li,text),edit,del);
+  }
+  return li;
+}
+function renderTasks() {
+  cancelDrag?.();
+  const list = $('taskList');
+  const scroll = list.scrollTop;
+  list.innerHTML = '';
+  const past = selected < today;
+  $('taskTitle').textContent = selected === today ? '今日任务' :
+    (selected.slice(0,4) === today.slice(0,4) ? label(selected) : selected) + (past ? ' · 回顾' : ' · 计划');
+  $('entry').hidden = past;
+  $('planPrompt').hidden = past;
+  $('historyHint').hidden = !past;
+  $('taskInput').placeholder = selected > today ? '为' + label(selected) + '添加计划…' : '记下一件事…';
+  warn();
+  try { snapshot = readTasks(); }
+  catch {
+    snapshot = null;
+    warn('暂时无法读取任务，原始数据已保留。请检查后重试。');
+  }
+  $('taskInput').disabled = $('taskAdd').disabled = !snapshot;
+  renderCalendar();
+  if (!snapshot) { $('taskCount').textContent = '—'; return; }
+  let total = 0, completed = 0;
+  orderedRows(snapshot.rows,selected).forEach(({t,i,done}) => {
+    total++;
+    if (done) completed++;
+    list.appendChild(taskRow(t,i,done));
+  });
+  if (!total) {
+    const empty = document.createElement('li'); empty.className = 'task-empty';
+    empty.textContent = past ? '这一天没有任务记录' : selected === today ? '今天还没有安排，加一件吧' : '这一天还没有安排';
+    list.appendChild(empty);
+  }
+  $('taskCount').textContent = completed + '/' + total;
+  list.scrollTop = scroll;
+}
+function addTask() {
+  const input = $('taskInput');
+  const text = input.value.trim();
+  if (!text || selected < today) return;
+  if (commit(rows => rows.push({plan:selected,text,completedDay:null,ended:null,versions:[]}))) {
+    input.value = '';
+    const added = Array.from($('taskList').children).find(el => el.dataset.index === String(snapshot.rows.length-1));
+    added?.scrollIntoView?.({block:'nearest'});
+    input.focus();
+  }
+}
+$('taskAdd').onclick = addTask;
+$('taskInput').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) addTask(); });
+
+function checkDay() {
+  const next = todayKey();
+  if (next === today) return false;
+  const follow = selected === today;
+  today = next;
+  selectDay(follow ? today : selected);
+  renderQuote();
+  return true;
+}
+setInterval(checkDay, 15000);
+window.addEventListener('focus', checkDay);
+window.addEventListener('pageshow', checkDay);
+document.addEventListener('visibilitychange', checkDay);
+window.addEventListener('storage', e => {
+  if (e.key === TASK_KEY || e.key === null) renderTasks();
+});
+renderTasks();
+renderQuote();
+</script>
+</body>
+</html>
